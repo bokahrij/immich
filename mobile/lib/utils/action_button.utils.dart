@@ -259,7 +259,13 @@ class ActionButtonBuilder {
 
   static List<Widget> buildViewerKebabMenu(ActionButtonContext context, BuildContext buildContext) {
     final visibleButtons = defaultViewerKebabMenuOrder
-        .where((type) => !defaultViewerBottomBarButtons.contains(type) && type.shouldShow(context))
+        .where(
+          (type) =>
+              !defaultViewerBottomBarButtons.contains(type) &&
+              // shown as a dedicated icon in the viewer's top bar instead
+              type != ActionButtonType.viewInTimeline &&
+              type.shouldShow(context),
+        )
         .toList();
 
     if (visibleButtons.isEmpty) {

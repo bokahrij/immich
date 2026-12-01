@@ -5,8 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:immich_mobile/data/store.dart';
 import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
+import 'package:immich_mobile/domain/models/events.model.dart';
+import 'package:immich_mobile/domain/services/timeline.service.dart';
+import 'package:immich_mobile/domain/utils/event_stream.dart';
 import 'package:immich_mobile/extensions/build_context_extensions.dart';
 import 'package:immich_mobile/extensions/datetime_extensions.dart';
+import 'package:immich_mobile/generated/translations.g.dart';
 import 'package:immich_mobile/presentation/actions/action.widget.dart';
 import 'package:immich_mobile/presentation/actions/favorite.action.dart';
 import 'package:immich_mobile/presentation/widgets/action_buttons/motion_photo_action_button.widget.dart';
@@ -15,7 +19,9 @@ import 'package:immich_mobile/providers/asset_viewer/asset_viewer.provider.dart'
 import 'package:immich_mobile/providers/infrastructure/asset_viewer/asset.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/current_album.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/readonly_mode.provider.dart';
+import 'package:immich_mobile/providers/infrastructure/timeline.provider.dart';
 import 'package:immich_mobile/providers/routes.provider.dart';
+import 'package:immich_mobile/providers/user.provider.dart';
 import 'package:immich_mobile/routing/router.dart';
 import 'package:immich_mobile/utils/timezone.dart';
 import 'package:immich_ui/immich_ui.dart';
@@ -61,6 +67,7 @@ class ViewerTopAppBar extends ConsumerWidget implements PreferredSizeWidget {
           },
         ),
 
+      const _ViewInTimelineButton(),
       const ActionIconButton(action: FavoriteAction(source: .viewer)),
 
       ImmichColorOverride(color: null, child: ViewerKebabMenu(originalTheme: originalTheme)),
@@ -166,6 +173,39 @@ class _AssetInfoTitle extends ConsumerWidget {
         Text(dateFormatted, style: context.textTheme.labelLarge?.copyWith(color: Colors.white)),
         Text(timeFormatted, style: context.textTheme.labelMedium?.copyWith(color: Colors.white70)),
       ],
+    );
+  }
+}
+
+/// Always-visible shortcut to jump to the open photo in the main timeline,
+/// e.g. when it was opened from a memory, the home-screen widget, search or an album.
+class _ViewInTimelineButton extends ConsumerWidget {
+  const _ViewInTimelineButton();
+
+  static const _hiddenOrigins = {
+    TimelineOrigin.main,
+    TimelineOrigin.trash,
+    TimelineOrigin.lockedFolder,
+    TimelineOrigin.archive,
+    TimelineOrigin.localAlbum,
+  };
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final asset = ref.watch(assetViewerProvider.select((s) => s.currentAsset));
+    final origin = ref.watch(timelineServiceProvider).origin;
+    final user = ref.watch(currentUserProvider);
+    if (asset is! RemoteAsset || asset.ownerId != user?.id || _hiddenOrigins.contains(origin)) {
+      return const SizedBox.shrink();
+    }
+
+    return IconButton(
+      tooltip: context.t.view_in_timeline,
+      icon: const Icon(Icons.image_search),
+      onPressed: () async {
+        await context.router.navigate(const TabShellRoute(children: [MainTimelineRoute()]));
+        EventStream.shared.emit(ScrollToDateEvent(asset.createdAt));
+      },
     );
   }
 }
