@@ -28,7 +28,7 @@ class TabShellPage extends ConsumerStatefulWidget {
 class _TabShellPageState extends ConsumerState<TabShellPage> {
   @override
   Widget build(BuildContext context) {
-    final isScreenLandscape = context.orientation == Orientation.landscape;
+    final isScreenLandscape = useSideNavigation(context);
     final isReadonlyModeEnabled = ref.watch(readonlyModeProvider);
 
     final navigationDestinations = [
@@ -104,6 +104,13 @@ class _TabShellPageState extends ConsumerState<TabShellPage> {
   }
 }
 
+/// Use the left-side navigation rail in landscape, and on wide screens such as an
+/// unfolded foldable (Galaxy Z Fold inner screen) or a tablet in portrait.
+/// 600dp is Material's "medium" window-size breakpoint; folded phones stay below it.
+bool useSideNavigation(BuildContext context) {
+  return context.orientation == Orientation.landscape || MediaQuery.sizeOf(context).width >= 600;
+}
+
 void _onNavigationSelected(TabsRouter router, int index, WidgetRef ref) {
   // On Photos page menu tapped
   if (router.activeIndex == kPhotoTabIndex && index == kPhotoTabIndex) {
@@ -167,7 +174,7 @@ class _BottomNavigationBarState extends ConsumerState<_BottomNavigationBar> {
 
   @override
   Widget build(BuildContext context) {
-    final isScreenLandscape = context.orientation == Orientation.landscape;
+    final isScreenLandscape = useSideNavigation(context);
 
     if (isScreenLandscape || hideNavigationBar) {
       return const SizedBox.shrink();
