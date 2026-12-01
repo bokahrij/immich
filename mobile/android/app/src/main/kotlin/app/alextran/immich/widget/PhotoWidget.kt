@@ -8,6 +8,7 @@ import androidx.compose.ui.unit.*
 import androidx.core.net.toUri
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.glance.appwidget.*
+import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.*
 import androidx.glance.action.clickable
 import androidx.glance.layout.*
@@ -48,11 +49,17 @@ class PhotoWidget : GlanceAppWidget() {
         modifier = GlanceModifier
           .fillMaxSize()
           .background(GlanceTheme.colors.background)
-          .clickable {
-            val intent = Intent(Intent.ACTION_VIEW, deeplinkURL ?: "immich://".toUri())
-            intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK
-            context.startActivity(intent)
-          }
+          // Launch through a PendingIntent owned by the launcher instead of a lambda.
+          // A lambda runs in a background broadcast; after the app has been idle for
+          // a while Android blocks that background activity start and just brings the
+          // existing task forward, so the app keeps showing the previously opened image.
+          .clickable(
+            actionStartActivity(
+              Intent(Intent.ACTION_VIEW, deeplinkURL ?: "immich://".toUri())
+                .setPackage(context.packageName)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            )
+          )
       ) {
         if (bitmap != null) {
           Image(
