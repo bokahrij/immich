@@ -11,6 +11,7 @@ import 'package:immich_mobile/domain/models/memory.model.dart';
 import 'package:immich_mobile/presentation/widgets/images/image_provider.dart';
 import 'package:immich_mobile/presentation/widgets/memory/memory_bottom_info.widget.dart';
 import 'package:immich_mobile/presentation/widgets/memory/memory_card.widget.dart';
+import 'package:immich_mobile/presentation/widgets/memory/zoomable_memory.widget.dart';
 import 'package:immich_mobile/providers/asset_viewer/asset_viewer.provider.dart';
 import 'package:immich_mobile/providers/haptic_feedback.provider.dart';
 import 'package:immich_mobile/utils/system_ui.utils.dart';
@@ -39,6 +40,10 @@ class MemoryPage extends HookConsumerWidget {
     final assetProgress = useState("${currentAssetPage.value + 1}|${currentMemory.value.assets.length}");
     const bgColor = Colors.black;
     final currentAsset = useState<RemoteAsset?>(null);
+    final isZoomed = useState(false);
+    final pagePhysics = isZoomed.value
+        ? const NeverScrollableScrollPhysics()
+        : const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics());
 
     /// The list of all of the asset page controllers
     final memoryAssetPageControllers = List.generate(memories.length, (i) => usePageController());
@@ -210,7 +215,7 @@ class MemoryPage extends HookConsumerWidget {
         backgroundColor: bgColor,
         body: SafeArea(
           child: PageView.builder(
-            physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+            physics: pagePhysics,
             scrollDirection: Axis.vertical,
             controller: memoryPageController,
             onPageChanged: (pageNumber) {
@@ -271,7 +276,7 @@ class MemoryPage extends HookConsumerWidget {
                     child: Stack(
                       children: [
                         PageView.builder(
-                          physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+                          physics: pagePhysics,
                           controller: assetController,
                           onPageChanged: onAssetChanged,
                           scrollDirection: Axis.horizontal,
@@ -282,38 +287,47 @@ class MemoryPage extends HookConsumerWidget {
                               children: [
                                 ColoredBox(
                                   color: Colors.black,
-                                  child: MemoryCard(
-                                    asset: asset,
-                                    memory: memories[mIndex],
-                                    showTitle: index == 0,
-                                    isCurrent: mIndex == currentMemoryIndex.value && index == currentAssetPage.value,
+                                  child: ZoomableMemory(
+                                    enabled: asset.isImage,
+                                    onZoomChanged: (zoomed) {
+                                      if (isZoomed.value != zoomed) {
+                                        isZoomed.value = zoomed;
+                                      }
+                                    },
+                                    child: MemoryCard(
+                                      asset: asset,
+                                      memory: memories[mIndex],
+                                      showTitle: index == 0,
+                                      isCurrent: mIndex == currentMemoryIndex.value && index == currentAssetPage.value,
+                                    ),
                                   ),
                                 ),
-                                Positioned.fill(
-                                  child: Row(
-                                    children: [
-                                      // Left side of the screen
-                                      Expanded(
-                                        child: GestureDetector(
-                                          behavior: HitTestBehavior.translucent,
-                                          onTap: () {
-                                            toPreviousAsset(index);
-                                          },
+                                if (!isZoomed.value)
+                                  Positioned.fill(
+                                    child: Row(
+                                      children: [
+                                        // Left side of the screen
+                                        Expanded(
+                                          child: GestureDetector(
+                                            behavior: HitTestBehavior.translucent,
+                                            onTap: () {
+                                              toPreviousAsset(index);
+                                            },
+                                          ),
                                         ),
-                                      ),
 
-                                      // Right side of the screen
-                                      Expanded(
-                                        child: GestureDetector(
-                                          behavior: HitTestBehavior.translucent,
-                                          onTap: () {
-                                            toNextAsset(index);
-                                          },
+                                        // Right side of the screen
+                                        Expanded(
+                                          child: GestureDetector(
+                                            behavior: HitTestBehavior.translucent,
+                                            onTap: () {
+                                              toNextAsset(index);
+                                            },
+                                          ),
                                         ),
-                                      ),
-                                    ],
+                                      ],
+                                    ),
                                   ),
-                                ),
                               ],
                             );
                           },
