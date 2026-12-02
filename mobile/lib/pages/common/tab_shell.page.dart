@@ -104,9 +104,6 @@ class _TabShellPageState extends ConsumerState<TabShellPage> {
   }
 }
 
-/// Use the left-side navigation rail in landscape, and on wide screens such as an
-/// unfolded foldable (Galaxy Z Fold inner screen) or a tablet in portrait.
-/// 600dp is Material's "medium" window-size breakpoint; folded phones stay below it.
 bool useSideNavigation(BuildContext context) {
   return context.orientation == Orientation.landscape || MediaQuery.sizeOf(context).width >= 600;
 }

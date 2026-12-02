@@ -49,10 +49,6 @@ class PhotoWidget : GlanceAppWidget() {
         modifier = GlanceModifier
           .fillMaxSize()
           .background(GlanceTheme.colors.background)
-          // Launch through a PendingIntent owned by the launcher instead of a lambda.
-          // A lambda runs in a background broadcast; after the app has been idle for
-          // a while Android blocks that background activity start and just brings the
-          // existing task forward, so the app keeps showing the previously opened image.
           .clickable(
             actionStartActivity(
               Intent(Intent.ACTION_VIEW, deeplinkURL ?: "immich://".toUri())

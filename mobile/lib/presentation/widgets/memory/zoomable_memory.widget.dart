@@ -1,10 +1,5 @@
 import 'package:flutter/material.dart';
 
-/// Lets a memory photo be pinch-zoomed in place.
-///
-/// While zoomed in, [onZoomChanged] reports `true` so the memory page can stop
-/// swiping between photos/memories and one-finger drags pan the photo instead.
-/// Pinching back out to 1x hands swiping back to the page.
 class ZoomableMemory extends StatefulWidget {
   final Widget child;
   final ValueChanged<bool> onZoomChanged;
@@ -47,7 +42,6 @@ class _ZoomableMemoryState extends State<ZoomableMemory> {
   }
 
   void _onInteractionEnd(ScaleEndDetails _) {
-    // Snap back cleanly when the user pinches out to (almost) 1x.
     if (_controller.value.getMaxScaleOnAxis() <= _zoomedThreshold) {
       _controller.value = Matrix4.identity();
     }
@@ -58,7 +52,6 @@ class _ZoomableMemoryState extends State<ZoomableMemory> {
     return InteractiveViewer(
       transformationController: _controller,
       scaleEnabled: widget.enabled,
-      // Only pan when zoomed, so normal swipes still move between photos.
       panEnabled: _zoomed,
       minScale: 1.0,
       maxScale: 6.0,

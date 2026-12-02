@@ -177,8 +177,6 @@ class _AssetInfoTitle extends ConsumerWidget {
   }
 }
 
-/// Always-visible shortcut to jump to the open photo in the main timeline,
-/// e.g. when it was opened from a memory, the home-screen widget, search or an album.
 class _ViewInTimelineButton extends ConsumerWidget {
   const _ViewInTimelineButton();
 

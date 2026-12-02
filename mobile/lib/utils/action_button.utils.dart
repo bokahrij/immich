@@ -263,7 +263,6 @@ class ActionButtonBuilder {
         .where(
           (type) =>
               !defaultViewerBottomBarButtons.contains(type) &&
-              // shown as a dedicated icon in the viewer's top bar instead
               type != ActionButtonType.viewInTimeline &&
               type.shouldShow(context),
         )
