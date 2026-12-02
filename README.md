@@ -1,3 +1,18 @@
+# Immich with extra Android features
+
+This fork adds the Android app changes below to the newest official [Immich](https://github.com/immich-app/immich) release. It works with an unmodified Immich server.
+
+- **Widget opens the right photo:** tapping a home-screen widget always opens the photo it shows, even after the app has been in the background for a long time.
+- **View in timeline button:** every photo opened from memories, widgets, search, albums or similar photos has a "View in timeline" icon in the top bar.
+- **Zoom inside memories:** pinch to zoom memory photos in place. Pinch back out to keep swiping.
+- **Side navigation on wide screens:** on an unfolded Galaxy Z Fold or a tablet, the menu sits on the left instead of the bottom.
+- **Face filter for the random widget:** show only photos of chosen people, with **Any (OR)**, **All (AND)** and **Only these people** options.
+
+**Install:** download `immich-custom.apk` from the newest [release](../../releases). Uninstall the Play Store or F-Droid Immich app first.
+**Details and updates:** see [CUSTOM.md](CUSTOM.md) for how the daily build keeps this fork in step with official releases, and how to use these changes in your own fork.
+
+---
+
 <p align="center"> 
   <br/>
   <a href="https://opensource.org/license/agpl-v3"><img src="https://img.shields.io/badge/License-AGPL_v3-blue.svg?color=3F51B5&style=for-the-badge&label=License&logoColor=000000&labelColor=ececec" alt="License: AGPLv3"></a>
