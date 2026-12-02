@@ -21,7 +21,6 @@ import 'package:immich_mobile/providers/infrastructure/current_album.provider.da
 import 'package:immich_mobile/providers/infrastructure/readonly_mode.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/timeline.provider.dart';
 import 'package:immich_mobile/providers/routes.provider.dart';
-import 'package:immich_mobile/providers/user.provider.dart';
 import 'package:immich_mobile/routing/router.dart';
 import 'package:immich_mobile/utils/timezone.dart';
 import 'package:immich_ui/immich_ui.dart';
@@ -192,8 +191,7 @@ class _ViewInTimelineButton extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final asset = ref.watch(assetViewerProvider.select((s) => s.currentAsset));
     final origin = ref.watch(timelineServiceProvider).origin;
-    final user = ref.watch(currentUserProvider);
-    if (asset is! RemoteAsset || asset.ownerId != user?.id || _hiddenOrigins.contains(origin)) {
+    if (asset == null || !asset.hasRemote || _hiddenOrigins.contains(origin)) {
       return const SizedBox.shrink();
     }
 

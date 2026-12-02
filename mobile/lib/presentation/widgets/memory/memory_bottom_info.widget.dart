@@ -39,19 +39,17 @@ class MemoryBottomInfo extends StatelessWidget {
               ],
             ),
           ),
-          Tooltip(
-            message: context.t.view_in_timeline,
-            child: MaterialButton(
-              minWidth: 0,
-              onPressed: () async {
-                await context.router.navigate(const TabShellRoute(children: [MainTimelineRoute()]));
-                EventStream.shared.emit(ScrollToDateEvent(fileCreatedDate.toLocal()));
-              },
-              shape: const CircleBorder(),
-              color: Colors.white.withValues(alpha: 0.2),
-              elevation: 0,
-              child: const Icon(Icons.open_in_new, color: Colors.white),
+          TextButton.icon(
+            onPressed: () async {
+              await context.router.navigate(const TabShellRoute(children: [MainTimelineRoute()]));
+              EventStream.shared.emit(ScrollToDateEvent(fileCreatedDate.toLocal()));
+            },
+            style: TextButton.styleFrom(
+              foregroundColor: Colors.white,
+              backgroundColor: Colors.white.withValues(alpha: 0.2),
             ),
+            icon: const Icon(Icons.image_search),
+            label: Text(context.t.view_in_timeline),
           ),
         ],
       ),

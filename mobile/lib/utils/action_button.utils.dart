@@ -152,12 +152,11 @@ enum ActionButtonType {
       ActionButtonType.openInfo => true,
       ActionButtonType.viewInTimeline =>
         context.timelineOrigin != TimelineOrigin.main &&
-            context.timelineOrigin != TimelineOrigin.deepLink &&
             context.timelineOrigin != TimelineOrigin.trash &&
             context.timelineOrigin != TimelineOrigin.lockedFolder &&
             context.timelineOrigin != TimelineOrigin.archive &&
             context.timelineOrigin != TimelineOrigin.localAlbum &&
-            context.isOwner,
+            context.asset.hasRemote,
       ActionButtonType.cast => context.isCasting || context.asset.hasRemote,
       ActionButtonType.slideshow => true,
     };
@@ -260,12 +259,7 @@ class ActionButtonBuilder {
 
   static List<Widget> buildViewerKebabMenu(ActionButtonContext context, BuildContext buildContext) {
     final visibleButtons = defaultViewerKebabMenuOrder
-        .where(
-          (type) =>
-              !defaultViewerBottomBarButtons.contains(type) &&
-              type != ActionButtonType.viewInTimeline &&
-              type.shouldShow(context),
-        )
+        .where((type) => !defaultViewerBottomBarButtons.contains(type) && type.shouldShow(context))
         .toList();
 
     if (visibleButtons.isEmpty) {
