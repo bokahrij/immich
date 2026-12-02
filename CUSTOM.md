@@ -10,7 +10,7 @@ the commits below on top.
 
 | Change | What it does |
 | --- | --- |
-| Widget opens the right photo | Tapping a home-screen widget always opens the photo it shows, even after the app sat in the background for a long time. The tap now launches the app directly instead of from a background broadcast, which Android blocks once the app has been idle. |
+| Widget opens the right photo | Tapping a home-screen widget always opens the photo it shows, even after the app sat in the background for a long time, and opening the app no longer makes widgets skip to a new photo. The tap now launches the app directly instead of from a background broadcast, which Android blocks once the app has been idle. |
 | View in timeline button | Every open photo that did not come from the main timeline (memories, widgets, search, albums, similar photos...) gets a "View in timeline" icon in the top bar. |
 | Zoom inside memories | Pinch, or double-tap the middle of the photo, to zoom memory photos in place; double-tap again to zoom out. While zoomed, one finger pans the photo and the full-quality original replaces the preview once it has downloaded. Tap the left or right third to go back or forward. |
 | Side navigation on wide screens | When the screen is at least 600dp wide (an unfolded Galaxy Z Fold, tablets), the menu moves from the bottom to a rail on the left. |
