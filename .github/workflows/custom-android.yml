@@ -39,7 +39,8 @@ jobs:
           EVENT: ${{ github.event_name }}
         run: |
           git remote add upstream https://github.com/immich-app/immich.git
-          latest=$(git ls-remote --tags --refs upstream 'v*' | sed 's#.*refs/tags/##' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
+          git fetch --quiet --no-tags upstream 'refs/tags/v*:refs/tags/v*'
+          latest=$(git tag -l 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
           base=$(git describe --tags --abbrev=0 --match 'v[0-9]*' --exclude '*-custom-*' HEAD)
           patches=$(git rev-parse --short HEAD)
           tag="${latest}-custom-${patches}"
@@ -62,7 +63,6 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           if [[ "$LATEST" != "$BASE" ]]; then
-            git fetch --no-tags upstream "refs/tags/$LATEST:refs/tags/$LATEST"
             if ! git rebase --onto "$LATEST" "$BASE" HEAD; then
               git rebase --abort
               echo "::error::Custom changes conflict with Immich $LATEST. Ask Claude to update the immich-custom branch to $LATEST."
