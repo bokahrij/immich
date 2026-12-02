@@ -8,6 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -311,7 +312,7 @@ private fun PeopleFilter(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
           .fillMaxWidth()
-          .clickable { onMatchChange(option) }
+          .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onMatchChange(option) }
       ) {
         RadioButton(selected = match == option, onClick = null)
         Spacer(modifier = Modifier.width(8.dp))
@@ -345,7 +346,7 @@ private fun PeopleFilter(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
           .fillMaxWidth()
-          .clickable { onSelectedChange(if (isSelected) selected - person.id else selected + person.id) }
+          .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onSelectedChange(if (isSelected) selected - person.id else selected + person.id) }
       ) {
         Checkbox(checked = isSelected, onCheckedChange = null)
         Spacer(modifier = Modifier.width(8.dp))
