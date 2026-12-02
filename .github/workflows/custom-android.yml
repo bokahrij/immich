@@ -96,8 +96,14 @@ jobs:
         if: steps.version.outputs.skip == 'false'
         env:
           KEY_JKS: ${{ secrets.KEY_JKS }}
+          ALIAS: ${{ secrets.ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
         working-directory: ./mobile
         run: |
+          for name in KEY_JKS ALIAS ANDROID_KEY_PASSWORD ANDROID_STORE_PASSWORD; do
+            if [[ -n "${!name}" ]]; then echo "$name: found"; else echo "::warning::$name: not found"; fi
+          done
           if [[ -z "$KEY_JKS" ]]; then
             echo "::error::Missing KEY_JKS secret; builds must be signed with the same key every time."
             exit 1
