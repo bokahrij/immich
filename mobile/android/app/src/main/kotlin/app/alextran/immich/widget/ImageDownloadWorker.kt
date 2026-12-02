@@ -44,18 +44,28 @@ class ImageDownloadWorker(
 
     fun enqueuePeriodic(context: Context, appWidgetId: Int, widgetType: WidgetType) {
       val manager = WorkManager.getInstance(context)
+      manager.cancelUniqueWork("$uniqueWorkName-$appWidgetId")
+      scheduleNext(context, appWidgetId, widgetType, RefreshInterval.TWENTY_MINUTES.nextDelayMinutes(), ExistingWorkPolicy.KEEP)
+    }
 
-      val workRequest = PeriodicWorkRequestBuilder<ImageDownloadWorker>(
-        20, TimeUnit.MINUTES
-      )
+    fun scheduleNext(
+      context: Context,
+      appWidgetId: Int,
+      widgetType: WidgetType,
+      delayMinutes: Long,
+      policy: ExistingWorkPolicy = ExistingWorkPolicy.REPLACE,
+    ) {
+      val workRequest = OneTimeWorkRequestBuilder<ImageDownloadWorker>()
+        .setInitialDelay(delayMinutes, TimeUnit.MINUTES)
         .setConstraints(buildConstraints())
         .setInputData(buildInputData(appWidgetId, widgetType))
         .addTag(appWidgetId.toString())
+        .addTag("$uniqueWorkName-$appWidgetId")
         .build()
 
-      manager.enqueueUniquePeriodicWork(
-        "$uniqueWorkName-$appWidgetId",
-        ExistingPeriodicWorkPolicy.UPDATE,
+      WorkManager.getInstance(context).enqueueUniqueWork(
+        "$uniqueWorkName-$appWidgetId-next",
+        policy,
         workRequest
       )
     }
@@ -67,6 +77,7 @@ class ImageDownloadWorker(
         .setConstraints(buildConstraints())
         .setInputData(buildInputData(appWidgetId, widgetType))
         .addTag(appWidgetId.toString())
+        .addTag("$uniqueWorkName-$appWidgetId")
         .build()
 
       manager.enqueueUniqueWork(
@@ -104,7 +115,8 @@ class ImageDownloadWorker(
         return Result.success()
       }
 
-      val count = (WidgetLayout.entries.firstOrNull { it.name == widgetConfig[kLayout] } ?: WidgetLayout.SINGLE).imageCount
+      val layout = WidgetLayout.entries.firstOrNull { it.name == widgetConfig[kLayout] } ?: WidgetLayout.SINGLE
+      val count = if (layout == WidgetLayout.COLLAGE) widgetConfig[kCollageCount] ?: kDefaultCollageCount else 1
       val entry = when (widgetType) {
         WidgetType.RANDOM -> fetchRandom(serverConfig, widgetConfig, count)
         WidgetType.MEMORIES -> fetchMemory(serverConfig, count)
@@ -123,6 +135,10 @@ class ImageDownloadWorker(
         prefs[kWidgetState] = WidgetState.SUCCESS.toString()
       }
       PhotoWidget().update(context, glanceId)
+
+      val interval = RefreshInterval.entries.firstOrNull { it.name == widgetConfig[kRefreshInterval] }
+        ?: RefreshInterval.TWENTY_MINUTES
+      scheduleNext(context, widgetId, widgetType, interval.nextDelayMinutes())
 
       Result.success()
     } catch (e: Exception) {

@@ -101,6 +101,9 @@ fun RandomConfiguration(
   var layout by remember { mutableStateOf(WidgetLayout.SINGLE) }
   var showRefresh by remember { mutableStateOf(false) }
   var showBack by remember { mutableStateOf(false) }
+  var refreshInterval by remember { mutableStateOf(RefreshInterval.TWENTY_MINUTES) }
+  var collageCount by remember { mutableStateOf(kDefaultCollageCount) }
+  var collageUniform by remember { mutableStateOf(true) }
   var api by remember { mutableStateOf<ImmichAPI?>(null) }
 
   val scope = rememberCoroutineScope()
@@ -151,6 +154,9 @@ fun RandomConfiguration(
     layout = WidgetLayout.entries.firstOrNull { it.name == currentState[kLayout] } ?: WidgetLayout.SINGLE
     showRefresh = currentState[kShowRefreshButton] == true
     showBack = currentState[kShowBackButton] == true
+    refreshInterval = RefreshInterval.entries.firstOrNull { it.name == currentState[kRefreshInterval] } ?: RefreshInterval.TWENTY_MINUTES
+    collageCount = currentState[kCollageCount] ?: kDefaultCollageCount
+    collageUniform = currentState[kCollageUniform] ?: true
     availablePeople = if (widgetType != WidgetType.RANDOM) listOf() else try {
       immichApi.fetchPeople()
     } catch (e: Exception) {
@@ -171,6 +177,9 @@ fun RandomConfiguration(
       prefs[kLayout] = layout.name
       prefs[kShowRefreshButton] = showRefresh
       prefs[kShowBackButton] = showBack
+      prefs[kRefreshInterval] = refreshInterval.name
+      prefs[kCollageCount] = collageCount
+      prefs[kCollageUniform] = collageUniform
       prefs[kWidgetType] = widgetType.name
     }
 
@@ -291,6 +300,12 @@ fun RandomConfiguration(
                 onShowRefreshChange = { showRefresh = it },
                 showBack = showBack,
                 onShowBackChange = { showBack = it },
+                refreshInterval = refreshInterval,
+                onRefreshIntervalChange = { refreshInterval = it },
+                collageCount = collageCount,
+                onCollageCountChange = { collageCount = it },
+                collageUniform = collageUniform,
+                onCollageUniformChange = { collageUniform = it },
               )
 
               if (availablePeople.isNotEmpty()) {
@@ -434,6 +449,12 @@ private fun AppearanceSettings(
   onShowRefreshChange: (Boolean) -> Unit,
   showBack: Boolean,
   onShowBackChange: (Boolean) -> Unit,
+  refreshInterval: RefreshInterval,
+  onRefreshIntervalChange: (RefreshInterval) -> Unit,
+  collageCount: Int,
+  onCollageCountChange: (Int) -> Unit,
+  collageUniform: Boolean,
+  onCollageUniformChange: (Boolean) -> Unit,
 ) {
   Column(
     modifier = Modifier
@@ -443,6 +464,19 @@ private fun AppearanceSettings(
     verticalArrangement = Arrangement.spacedBy(8.dp)
   ) {
     Text("Appearance")
+
+    Text("Change photo", style = MaterialTheme.typography.bodySmall)
+    Dropdown(
+      items = RefreshInterval.entries.map { DropdownItem(it.label, it.name) },
+      selectedItem = DropdownItem(refreshInterval.label, refreshInterval.name),
+      onItemSelected = { item -> RefreshInterval.entries.firstOrNull { it.name == item.id }?.let(onRefreshIntervalChange) }
+    )
+    if (refreshInterval == RefreshInterval.ONE_MINUTE || refreshInterval == RefreshInterval.FIVE_MINUTES) {
+      Text(
+        "Android may wait longer while the phone is idle to save battery.",
+        style = MaterialTheme.typography.bodySmall
+      )
+    }
 
     Text("Layout", style = MaterialTheme.typography.bodySmall)
     Dropdown(
@@ -459,6 +493,25 @@ private fun AppearanceSettings(
         onItemSelected = { item -> WidgetShape.entries.firstOrNull { it.name == item.id }?.let(onShapeChange) }
       )
     } else {
+      Text("Number of photos", style = MaterialTheme.typography.bodySmall)
+      Dropdown(
+        items = kCollageCountOptions.map { DropdownItem("$it photos", it.toString()) },
+        selectedItem = DropdownItem("$collageCount photos", collageCount.toString()),
+        onItemSelected = { item -> item.id.toIntOrNull()?.let(onCollageCountChange) }
+      )
+
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+        modifier = Modifier.fillMaxWidth()
+      ) {
+        Column(modifier = Modifier.weight(1f)) {
+          Text("Same size photos")
+          Text("Turn off for a mix of big and small photos", style = MaterialTheme.typography.bodySmall)
+        }
+        Switch(checked = collageUniform, onCheckedChange = onCollageUniformChange)
+      }
+
       Text("Tap any photo in the collage to open just that photo.", style = MaterialTheme.typography.bodySmall)
     }
 

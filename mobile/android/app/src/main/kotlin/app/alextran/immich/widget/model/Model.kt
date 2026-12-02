@@ -36,9 +36,23 @@ enum class WidgetShape(val label: String) {
   HEART("Heart");
 }
 
-enum class WidgetLayout(val label: String, val imageCount: Int) {
-  SINGLE("Single photo", 1),
-  COLLAGE("Collage (4 photos)", 4);
+enum class WidgetLayout(val label: String) {
+  SINGLE("Single photo"),
+  COLLAGE("Collage");
+}
+
+enum class RefreshInterval(val label: String, val minutes: Long?) {
+  ONE_MINUTE("Every minute", 1),
+  FIVE_MINUTES("Every 5 minutes", 5),
+  FIFTEEN_MINUTES("Every 15 minutes", 15),
+  TWENTY_MINUTES("Every 20 minutes (default)", 20),
+  THIRTY_MINUTES("Every 30 minutes", 30),
+  ONE_HOUR("Every hour", 60),
+  SIX_HOURS("Every 6 hours", 360),
+  ONE_DAY("Once a day", 1440),
+  RANDOM("Random (5 minutes to 3 hours)", null);
+
+  fun nextDelayMinutes(): Long = minutes ?: (5L..180L).random()
 }
 
 data class WidgetImage(
@@ -118,6 +132,12 @@ val kLayout = stringPreferencesKey("layout")
 val kShowRefreshButton = booleanPreferencesKey("showRefresh")
 val kShowBackButton = booleanPreferencesKey("showBack")
 val kWidgetType = stringPreferencesKey("widgetType")
+val kRefreshInterval = stringPreferencesKey("refreshInterval")
+val kCollageCount = intPreferencesKey("collageCount")
+val kCollageUniform = booleanPreferencesKey("collageUniform")
+
+const val kDefaultCollageCount = 4
+val kCollageCountOptions = 2..9
 
 const val kMaxHistory = 5
 

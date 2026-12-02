@@ -24,6 +24,9 @@ import androidx.glance.unit.ColorProvider
 import app.alextran.immich.R
 import app.alextran.immich.widget.model.*
 import java.io.File
+import kotlin.math.ceil
+import kotlin.math.sqrt
+import kotlin.random.Random
 
 class PhotoWidget : GlanceAppWidget() {
   override var stateDefinition: GlanceStateDefinition<*> = PreferencesGlanceStateDefinition
@@ -43,7 +46,7 @@ class PhotoWidget : GlanceAppWidget() {
       val images = display?.images.orEmpty().mapNotNull { image ->
         val file = File(context.cacheDir, imageFilename(image.uuid))
         if (!file.exists()) return@mapNotNull null
-        val maxSize = if (layout == WidgetLayout.COLLAGE) 400 else 800
+        val maxSize = if (layout == WidgetLayout.COLLAGE) (if ((display?.images?.size ?: 1) > 4) 300 else 400) else 800
         loadScaledBitmap(file, maxSize, maxSize)?.let { it to image.deeplink }
       }
 
@@ -51,7 +54,12 @@ class PhotoWidget : GlanceAppWidget() {
         Placeholder(prefs[kWidgetState] == WidgetState.LOG_IN.toString())
       } else Box(modifier = GlanceModifier.fillMaxSize()) {
         if (layout == WidgetLayout.COLLAGE && images.size > 1) {
-          Collage(context, images)
+          Collage(
+            context,
+            images,
+            uniform = prefs[kCollageUniform] ?: true,
+            seed = display?.images?.firstOrNull()?.uuid?.hashCode() ?: 0
+          )
         } else {
           SinglePhoto(context, images.first(), shape, aspectRatio)
         }
@@ -115,25 +123,76 @@ private fun SinglePhoto(context: Context, image: Pair<Bitmap, String>, shape: Wi
 }
 
 @Composable
-private fun Collage(context: Context, images: List<Pair<Bitmap, String>>) {
-  Column(modifier = GlanceModifier.fillMaxSize()) {
-    images.chunked(2).forEach { row ->
-      Row(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
-        row.forEach { (bitmap, deeplink) ->
-          Box(modifier = GlanceModifier.defaultWeight().fillMaxHeight().padding(2.dp)) {
-            Image(
-              provider = ImageProvider(bitmap),
-              contentDescription = "Widget Image",
-              contentScale = ContentScale.Crop,
-              modifier = GlanceModifier
-                .fillMaxSize()
-                .cornerRadius(12.dp)
-                .clickable(openAsset(context, deeplink))
-            )
-          }
+private fun Collage(context: Context, images: List<Pair<Bitmap, String>>, uniform: Boolean, seed: Int) {
+  if (uniform) {
+    val columns = ceil(sqrt(images.size.toDouble())).toInt()
+    Column(modifier = GlanceModifier.fillMaxSize()) {
+      images.chunked(columns).forEach { row ->
+        Row(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
+          row.forEach { image -> CollageTile(context, image, GlanceModifier.defaultWeight().fillMaxHeight()) }
         }
       }
     }
+  } else {
+    MosaicGroup(context, images, horizontal = Random(seed).nextBoolean(), random = Random(seed), modifier = GlanceModifier.fillMaxSize())
+  }
+}
+
+@Composable
+private fun MosaicGroup(
+  context: Context,
+  images: List<Pair<Bitmap, String>>,
+  horizontal: Boolean,
+  random: Random,
+  modifier: GlanceModifier,
+) {
+  if (images.size == 1) {
+    CollageTile(context, images.first(), modifier)
+  } else {
+    MosaicSplit(context, images, horizontal, random, modifier)
+  }
+}
+
+@Composable
+private fun MosaicSplit(
+  context: Context,
+  images: List<Pair<Bitmap, String>>,
+  horizontal: Boolean,
+  random: Random,
+  modifier: GlanceModifier,
+) {
+  val splitAt = if (images.size == 2) 1 else random.nextInt(1, images.size)
+  val first = images.take(splitAt)
+  val second = images.drop(splitAt)
+  val firstHorizontal = random.nextBoolean()
+  val secondHorizontal = random.nextBoolean()
+
+  if (horizontal) {
+    Row(modifier = modifier) {
+      MosaicGroup(context, first, firstHorizontal, random, GlanceModifier.defaultWeight().fillMaxHeight())
+      MosaicGroup(context, second, secondHorizontal, random, GlanceModifier.defaultWeight().fillMaxHeight())
+    }
+  } else {
+    Column(modifier = modifier) {
+      MosaicGroup(context, first, firstHorizontal, random, GlanceModifier.defaultWeight().fillMaxWidth())
+      MosaicGroup(context, second, secondHorizontal, random, GlanceModifier.defaultWeight().fillMaxWidth())
+    }
+  }
+}
+
+@Composable
+private fun CollageTile(context: Context, image: Pair<Bitmap, String>, modifier: GlanceModifier) {
+  val (bitmap, deeplink) = image
+  Box(modifier = modifier.padding(2.dp)) {
+    Image(
+      provider = ImageProvider(bitmap),
+      contentDescription = "Widget Image",
+      contentScale = ContentScale.Crop,
+      modifier = GlanceModifier
+        .fillMaxSize()
+        .cornerRadius(12.dp)
+        .clickable(openAsset(context, deeplink))
+    )
   }
 }
 
