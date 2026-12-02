@@ -86,7 +86,13 @@ jobs:
 
       - name: Install dependencies
         if: steps.version.outputs.skip == 'false'
-        run: mise //mobile:install:ci
+        run: |
+          for attempt in 1 2 3 4; do
+            mise //mobile:install:ci && exit 0
+            echo "::warning::Install attempt $attempt failed, retrying in $((attempt * 60))s"
+            sleep $((attempt * 60))
+          done
+          exit 1
 
       - name: Perform codegen
         if: steps.version.outputs.skip == 'false'
