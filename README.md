@@ -4,7 +4,7 @@ This fork adds the Android app changes below to the newest official [Immich](htt
 
 - **Widget opens the right photo:** tapping a home-screen widget always opens the photo it shows, even after the app has been in the background for a long time.
 - **View in timeline button:** every photo opened from memories, widgets, search, albums or similar photos has a "View in timeline" icon in the top bar.
-- **Zoom inside memories:** pinch to zoom memory photos in place. Pinch back out to keep swiping.
+- **Zoom inside memories:** pinch or double-tap the middle of a memory photo to zoom in place; double-tap again to zoom out. While zoomed, the full-quality original loads in.
 - **Side navigation on wide screens:** on an unfolded Galaxy Z Fold or a tablet, the menu sits on the left instead of the bottom.
 - **Face filter for the random widget:** show only photos of chosen people, with **Any (OR)**, **All (AND)** and **Only these people** options.
 

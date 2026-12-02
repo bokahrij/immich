@@ -7,20 +7,24 @@ import 'package:immich_mobile/extensions/build_context_extensions.dart';
 import 'package:immich_mobile/presentation/widgets/asset_viewer/video_viewer.widget.dart';
 import 'package:immich_mobile/presentation/widgets/images/full_image.widget.dart';
 import 'package:immich_mobile/presentation/widgets/images/image_provider.dart';
+import 'package:immich_mobile/presentation/widgets/images/remote_image_provider.dart';
 import 'package:immich_mobile/presentation/widgets/images/thumb_hash_provider.dart';
 import 'package:immich_mobile/presentation/widgets/memory/memory_title.widget.dart';
+import 'package:immich_mobile/utils/image_url_builder.dart';
 
 class MemoryCard extends StatelessWidget {
   final RemoteAsset asset;
   final Memory memory;
   final bool showTitle;
   final bool isCurrent;
+  final bool showOriginal;
 
   const MemoryCard({
     required this.asset,
     required this.memory,
     required this.showTitle,
     this.isCurrent = false,
+    this.showOriginal = false,
     super.key,
   });
 
@@ -54,7 +58,20 @@ class MemoryCard extends StatelessWidget {
               }
 
               if (asset.isImage) {
-                return FullImage(asset, fit: fit, size: Size.infinite);
+                return Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    FullImage(asset, fit: fit, size: Size.infinite),
+                    if (showOriginal)
+                      Image(
+                        image: RemoteImageProvider(url: getOriginalUrlForRemoteId(asset.id)),
+                        fit: fit,
+                        gaplessPlayback: true,
+                        frameBuilder: (context, child, frame, _) => frame == null ? const SizedBox.shrink() : child,
+                        errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
+                      ),
+                  ],
+                );
               }
 
               return Center(

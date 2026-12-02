@@ -289,6 +289,7 @@ class MemoryPage extends HookConsumerWidget {
                                   color: Colors.black,
                                   child: ZoomableMemory(
                                     enabled: asset.isImage,
+                                    onTap: () => toNextAsset(index),
                                     onZoomChanged: (zoomed) {
                                       if (isZoomed.value != zoomed) {
                                         isZoomed.value = zoomed;
@@ -298,6 +299,10 @@ class MemoryPage extends HookConsumerWidget {
                                       asset: asset,
                                       memory: memories[mIndex],
                                       showTitle: index == 0,
+                                      showOriginal:
+                                          isZoomed.value &&
+                                          mIndex == currentMemoryIndex.value &&
+                                          index == currentAssetPage.value,
                                       isCurrent: mIndex == currentMemoryIndex.value && index == currentAssetPage.value,
                                     ),
                                   ),
@@ -315,6 +320,8 @@ class MemoryPage extends HookConsumerWidget {
                                             },
                                           ),
                                         ),
+
+                                        const Spacer(),
 
                                         // Right side of the screen
                                         Expanded(
