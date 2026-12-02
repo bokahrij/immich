@@ -3,6 +3,7 @@ package app.alextran.immich
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.Bundle
 import android.os.ext.SdkExtensions
 import app.alextran.immich.background.BackgroundEngineLock
 import app.alextran.immich.background.BackgroundWorkerApiImpl
@@ -35,7 +36,30 @@ class MainActivity : FlutterFragmentActivity() {
     flutterEngine.plugins.add(PasskeyPlugin())
   }
 
+  private var restoredFromSavedState = false
+
+  override fun onCreate(savedInstanceState: Bundle?) {
+    restoredFromSavedState = savedInstanceState != null
+    if (restoredFromSavedState && intent?.data?.scheme == "immich") {
+      intent = Intent(intent).setAction(Intent.ACTION_MAIN).setData(null)
+      super.onCreate(null)
+      return
+    }
+    super.onCreate(savedInstanceState)
+  }
+
+  override fun onResume() {
+    super.onResume()
+    restoredFromSavedState = false
+  }
+
   override fun onNewIntent(intent: Intent) {
+    if (restoredFromSavedState && intent.data?.scheme == "immich") {
+      restoredFromSavedState = false
+      startActivity(Intent(intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+      finish()
+      return
+    }
     super.onNewIntent(intent)
     setIntent(intent)
   }
