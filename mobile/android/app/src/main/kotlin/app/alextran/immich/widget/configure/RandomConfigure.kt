@@ -33,10 +33,17 @@ import app.alextran.immich.widget.ImageDownloadWorker
 import app.alextran.immich.widget.ImmichAPI
 import app.alextran.immich.widget.model.*
 import kotlinx.coroutines.launch
+import android.graphics.Bitmap
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import java.io.File
 import java.io.FileNotFoundException
 
-class RandomConfigure : ComponentActivity() {
+open class RandomConfigure : ComponentActivity() {
+  open val widgetType = WidgetType.RANDOM
+
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
 
@@ -62,7 +69,7 @@ class RandomConfigure : ComponentActivity() {
 
     setContent {
       LightDarkTheme {
-        RandomConfiguration(applicationContext, appWidgetId, glanceId, lastCrash, onDone = {
+        RandomConfiguration(applicationContext, appWidgetId, glanceId, widgetType, lastCrash, onDone = {
           finish()
           Log.w("WIDGET_ACTIVITY", "SAVING")
         })
@@ -77,6 +84,7 @@ fun RandomConfiguration(
   context: Context,
   appWidgetId: Int,
   glanceId: GlanceId,
+  widgetType: WidgetType,
   lastCrash: String?,
   onDone: () -> Unit
 ) {
@@ -89,6 +97,11 @@ fun RandomConfiguration(
   var selectedPeople by remember { mutableStateOf<Set<String>>(setOf()) }
   var peopleMatch by remember { mutableStateOf(PeopleMatch.ANY) }
   var peopleExclusive by remember { mutableStateOf(false) }
+  var shape by remember { mutableStateOf(WidgetShape.ROUNDED) }
+  var layout by remember { mutableStateOf(WidgetLayout.SINGLE) }
+  var showRefresh by remember { mutableStateOf(false) }
+  var showBack by remember { mutableStateOf(false) }
+  var api by remember { mutableStateOf<ImmichAPI?>(null) }
 
   val scope = rememberCoroutineScope()
 
@@ -101,7 +114,8 @@ fun RandomConfiguration(
       return@LaunchedEffect
     }
 
-    val api = ImmichAPI(serverCfg)
+    val immichApi = ImmichAPI(serverCfg)
+    api = immichApi
 
     val currentState = getAppWidgetState(context, PreferencesGlanceStateDefinition, glanceId)
     val currentAlbumId = currentState[kSelectedAlbum] ?: "NONE"
@@ -109,7 +123,7 @@ fun RandomConfiguration(
     var albumItems: List<DropdownItem>
 
     try {
-      albumItems = api.fetchAlbums().map {
+      albumItems = immichApi.fetchAlbums().map {
         DropdownItem(it.albumName, it.id)
       }
 
@@ -133,8 +147,12 @@ fun RandomConfiguration(
     selectedPeople = currentState[kSelectedPeople].orEmpty()
     peopleMatch = PeopleMatch.entries.firstOrNull { it.name == currentState[kPeopleMatch] } ?: PeopleMatch.ANY
     peopleExclusive = currentState[kPeopleExclusive] == true
-    availablePeople = try {
-      api.fetchPeople()
+    shape = WidgetShape.entries.firstOrNull { it.name == currentState[kShape] } ?: WidgetShape.ROUNDED
+    layout = WidgetLayout.entries.firstOrNull { it.name == currentState[kLayout] } ?: WidgetLayout.SINGLE
+    showRefresh = currentState[kShowRefreshButton] == true
+    showBack = currentState[kShowBackButton] == true
+    availablePeople = if (widgetType != WidgetType.RANDOM) listOf() else try {
+      immichApi.fetchPeople()
     } catch (e: Exception) {
       Log.e("WidgetWorker", "Error fetching people: ${e.message}")
       listOf()
@@ -149,10 +167,15 @@ fun RandomConfiguration(
       prefs[kSelectedPeople] = selectedPeople
       prefs[kPeopleMatch] = peopleMatch.name
       prefs[kPeopleExclusive] = peopleExclusive
+      prefs[kShape] = shape.name
+      prefs[kLayout] = layout.name
+      prefs[kShowRefreshButton] = showRefresh
+      prefs[kShowBackButton] = showBack
+      prefs[kWidgetType] = widgetType.name
     }
 
     File(context.filesDir, CRASH_FILE).delete()
-    ImageDownloadWorker.singleShot(context, appWidgetId, WidgetType.RANDOM)
+    ImageDownloadWorker.singleShot(context, appWidgetId, widgetType)
   }
 
   Scaffold(
@@ -189,7 +212,10 @@ fun RandomConfiguration(
                 .padding(16.dp),
               verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-              Text("View a random image from your library or a specific album.", style = MaterialTheme.typography.bodyMedium)
+              Text(
+                if (widgetType == WidgetType.RANDOM) "View a random image from your library or a specific album." else "View photos from this day in past years.",
+                style = MaterialTheme.typography.bodyMedium
+              )
 
               if (lastCrash != null) {
                 SelectionContainer {
@@ -227,7 +253,7 @@ fun RandomConfiguration(
                 }
               }
 
-              Column(
+              if (widgetType == WidgetType.RANDOM) Column(
                 modifier = Modifier
                   .clip(RoundedCornerShape(12.dp))
                   .background(MaterialTheme.colorScheme.surfaceContainer)
@@ -256,8 +282,20 @@ fun RandomConfiguration(
                 }
               }
 
+              AppearanceSettings(
+                shape = shape,
+                onShapeChange = { shape = it },
+                layout = layout,
+                onLayoutChange = { layout = it },
+                showRefresh = showRefresh,
+                onShowRefreshChange = { showRefresh = it },
+                showBack = showBack,
+                onShowBackChange = { showBack = it },
+              )
+
               if (availablePeople.isNotEmpty()) {
                 PeopleFilter(
+                  loadThumbnail = { id -> api?.fetchPersonThumbnail(id) },
                   people = availablePeople,
                   selected = selectedPeople,
                   onSelectedChange = { selectedPeople = it },
@@ -281,6 +319,7 @@ private const val CRASH_FILE = "widget_configure_crash.txt"
 
 @Composable
 private fun PeopleFilter(
+  loadThumbnail: suspend (String) -> Bitmap?,
   people: List<Person>,
   selected: Set<String>,
   onSelectedChange: (Set<String>) -> Unit,
@@ -350,8 +389,101 @@ private fun PeopleFilter(
       ) {
         Checkbox(checked = isSelected, onCheckedChange = null)
         Spacer(modifier = Modifier.width(8.dp))
+        PersonAvatar(person.id, loadThumbnail)
+        Spacer(modifier = Modifier.width(12.dp))
         Text(person.name)
       }
+    }
+  }
+}
+
+@Composable
+private fun PersonAvatar(personId: String, loadThumbnail: suspend (String) -> Bitmap?) {
+  val thumbnail by produceState<Bitmap?>(initialValue = personThumbnailCache[personId], personId) {
+    if (value == null) {
+      value = runCatching { loadThumbnail(personId) }.getOrNull()?.also { personThumbnailCache[personId] = it }
+    }
+  }
+
+  Box(
+    modifier = Modifier
+      .size(44.dp)
+      .clip(CircleShape)
+      .background(MaterialTheme.colorScheme.surfaceVariant)
+  ) {
+    thumbnail?.let {
+      Image(
+        bitmap = it.asImageBitmap(),
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = Modifier.fillMaxSize()
+      )
+    }
+  }
+}
+
+private val personThumbnailCache = mutableMapOf<String, Bitmap>()
+
+@Composable
+private fun AppearanceSettings(
+  shape: WidgetShape,
+  onShapeChange: (WidgetShape) -> Unit,
+  layout: WidgetLayout,
+  onLayoutChange: (WidgetLayout) -> Unit,
+  showRefresh: Boolean,
+  onShowRefreshChange: (Boolean) -> Unit,
+  showBack: Boolean,
+  onShowBackChange: (Boolean) -> Unit,
+) {
+  Column(
+    modifier = Modifier
+      .clip(RoundedCornerShape(12.dp))
+      .background(MaterialTheme.colorScheme.surfaceContainer)
+      .padding(16.dp),
+    verticalArrangement = Arrangement.spacedBy(8.dp)
+  ) {
+    Text("Appearance")
+
+    Text("Layout", style = MaterialTheme.typography.bodySmall)
+    Dropdown(
+      items = WidgetLayout.entries.map { DropdownItem(it.label, it.name) },
+      selectedItem = DropdownItem(layout.label, layout.name),
+      onItemSelected = { item -> WidgetLayout.entries.firstOrNull { it.name == item.id }?.let(onLayoutChange) }
+    )
+
+    if (layout == WidgetLayout.SINGLE) {
+      Text("Shape", style = MaterialTheme.typography.bodySmall)
+      Dropdown(
+        items = WidgetShape.entries.map { DropdownItem(it.label, it.name) },
+        selectedItem = DropdownItem(shape.label, shape.name),
+        onItemSelected = { item -> WidgetShape.entries.firstOrNull { it.name == item.id }?.let(onShapeChange) }
+      )
+    } else {
+      Text("Tap any photo in the collage to open just that photo.", style = MaterialTheme.typography.bodySmall)
+    }
+
+    Row(
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.SpaceBetween,
+      modifier = Modifier.fillMaxWidth()
+    ) {
+      Column(modifier = Modifier.weight(1f)) {
+        Text("Refresh button")
+        Text("Bottom right: load a new photo", style = MaterialTheme.typography.bodySmall)
+      }
+      Switch(checked = showRefresh, onCheckedChange = onShowRefreshChange)
+    }
+
+    Row(
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.SpaceBetween,
+      modifier = Modifier.fillMaxWidth()
+    ) {
+      Column(modifier = Modifier.weight(1f)) {
+        Text("Back button")
+        Text("Bottom left: show the previous photo", style = MaterialTheme.typography.bodySmall)
+      }
+      Switch(checked = showBack, onCheckedChange = onShowBackChange)
     }
   }
 }

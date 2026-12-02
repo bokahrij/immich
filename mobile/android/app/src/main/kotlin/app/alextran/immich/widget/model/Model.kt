@@ -28,6 +28,29 @@ enum class PeopleMatch {
   ANY, ALL;
 }
 
+enum class WidgetShape(val label: String) {
+  ROUNDED("Rounded rectangle"),
+  CIRCLE("Circle"),
+  OVAL("Oval"),
+  STAR("Star"),
+  HEART("Heart");
+}
+
+enum class WidgetLayout(val label: String, val imageCount: Int) {
+  SINGLE("Single photo", 1),
+  COLLAGE("Collage (4 photos)", 4);
+}
+
+data class WidgetImage(
+  val uuid: String,
+  val deeplink: String,
+)
+
+data class WidgetDisplay(
+  val images: List<WidgetImage>,
+  val subtitle: String = "",
+)
+
 data class SearchFilters(
   var type: AssetType = AssetType.IMAGE,
   val size: Int = 1,
@@ -66,9 +89,8 @@ enum class WidgetConfigState {
 }
 
 data class WidgetEntry (
-  val image: Bitmap,
+  val images: List<Pair<Bitmap, String>>,
   val subtitle: String?,
-  val deeplink: String?
 )
 
 data class ServerConfig(
@@ -89,6 +111,15 @@ val kDeeplinkURL = stringPreferencesKey("deeplink")
 val kSelectedPeople = stringSetPreferencesKey("personIds")
 val kPeopleMatch = stringPreferencesKey("peopleMatch")
 val kPeopleExclusive = booleanPreferencesKey("peopleExclusive")
+val kDisplay = stringPreferencesKey("display")
+val kHistory = stringPreferencesKey("history")
+val kShape = stringPreferencesKey("shape")
+val kLayout = stringPreferencesKey("layout")
+val kShowRefreshButton = booleanPreferencesKey("showRefresh")
+val kShowBackButton = booleanPreferencesKey("showBack")
+val kWidgetType = stringPreferencesKey("widgetType")
+
+const val kMaxHistory = 5
 
 const val kWorkerWidgetType = "widgetType"
 const val kWorkerWidgetID = "widgetId"

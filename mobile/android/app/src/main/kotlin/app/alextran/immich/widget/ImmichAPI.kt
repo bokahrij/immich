@@ -59,7 +59,7 @@ class ImmichAPI(cfg: ServerConfig) {
     return URL(urlString.toString())
   }
 
-  private fun HttpURLConnection.applyCustomHeaders() {
+  private fun java.net.URLConnection.applyCustomHeaders() {
     serverConfig.customHeaders.forEach { (key, value) ->
       setRequestProperty(key, value)
     }
@@ -100,9 +100,15 @@ class ImmichAPI(cfg: ServerConfig) {
     gson.fromJson(response, type)
   }
 
+  suspend fun fetchPersonThumbnail(personId: String): Bitmap? = withContext(Dispatchers.IO) {
+    val connection = buildRequestURL("/people/$personId/thumbnail").openConnection().apply { applyCustomHeaders() }
+    val data = connection.getInputStream().readBytes()
+    BitmapFactory.decodeByteArray(data, 0, data.size)
+  }
+
   suspend fun fetchImage(asset: Asset): Bitmap = withContext(Dispatchers.IO) {
     val url = buildRequestURL("/assets/${asset.id}/thumbnail", listOf("size" to "preview", "edited" to "true"))
-    val connection = url.openConnection()
+    val connection = url.openConnection().apply { applyCustomHeaders() }
     val data = connection.getInputStream().readBytes()
     BitmapFactory.decodeByteArray(data, 0, data.size)
       ?: throw Exception("Invalid image data")

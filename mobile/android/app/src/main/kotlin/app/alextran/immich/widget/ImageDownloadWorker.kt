@@ -79,15 +79,9 @@ class ImageDownloadWorker(
     suspend fun cancel(context: Context, appWidgetId: Int) {
       WorkManager.getInstance(context).cancelAllWorkByTag("$uniqueWorkName-$appWidgetId")
 
-      // delete cached image
       val glanceId = GlanceAppWidgetManager(context).getGlanceIdBy(appWidgetId)
       val widgetConfig = getAppWidgetState(context, PreferencesGlanceStateDefinition, glanceId)
-      val currentImgUUID = widgetConfig[kImageUUID]
-
-      if (!currentImgUUID.isNullOrEmpty()) {
-        val file = File(context.cacheDir, imageFilename(currentImgUUID))
-        file.delete()
-      }
+      WidgetDisplayStore.deleteAll(context, widgetConfig)
     }
   }
 
@@ -97,43 +91,38 @@ class ImageDownloadWorker(
       val widgetId = inputData.getInt(kWorkerWidgetID, -1)
       val glanceId = GlanceAppWidgetManager(context).getGlanceIdBy(widgetId)
       val widgetConfig = getAppWidgetState(context, PreferencesGlanceStateDefinition, glanceId)
-      val currentImgUUID = widgetConfig[kImageUUID]
 
       val serverConfig = ImmichAPI.getServerConfig(context)
 
-      // clear any image caches and go to "login" state if no credentials
       if (serverConfig == null) {
-        if (!currentImgUUID.isNullOrEmpty()) {
-          deleteImage(currentImgUUID)
-          updateWidget(
-            glanceId,
-            "",
-            "",
-            "immich://",
-            WidgetState.LOG_IN
-          )
+        updateAppWidgetState(context, glanceId) { prefs ->
+          WidgetDisplayStore.clear(context, prefs)
+          prefs[kWidgetType] = widgetType.name
+          prefs[kWidgetState] = WidgetState.LOG_IN.toString()
         }
-
+        PhotoWidget().update(context, glanceId)
         return Result.success()
       }
 
-      // fetch new image
+      val count = (WidgetLayout.entries.firstOrNull { it.name == widgetConfig[kLayout] } ?: WidgetLayout.SINGLE).imageCount
       val entry = when (widgetType) {
-        WidgetType.RANDOM -> fetchRandom(serverConfig, widgetConfig)
-        WidgetType.MEMORIES -> fetchMemory(serverConfig)
+        WidgetType.RANDOM -> fetchRandom(serverConfig, widgetConfig, count)
+        WidgetType.MEMORIES -> fetchMemory(serverConfig, count)
       }
 
-      // clear current image if it exists
-      if (!currentImgUUID.isNullOrEmpty()) {
-        deleteImage(currentImgUUID)
+      val images = entry.images.map { (bitmap, deeplink) ->
+        val uuid = UUID.randomUUID().toString()
+        saveImage(bitmap, uuid)
+        WidgetImage(uuid, deeplink)
       }
 
-      // save a new image
-      val imgUUID = UUID.randomUUID().toString()
-      saveImage(entry.image, imgUUID)
-
-      // trigger the update routine with new image uuid
-      updateWidget(glanceId, imgUUID, entry.subtitle, entry.deeplink)
+      updateAppWidgetState(context, glanceId) { prefs ->
+        WidgetDisplayStore.push(context, prefs, WidgetDisplay(images, entry.subtitle.orEmpty()))
+        prefs[kNow] = System.currentTimeMillis()
+        prefs[kWidgetType] = widgetType.name
+        prefs[kWidgetState] = WidgetState.SUCCESS.toString()
+      }
+      PhotoWidget().update(context, glanceId)
 
       Result.success()
     } catch (e: Exception) {
@@ -146,36 +135,18 @@ class ImageDownloadWorker(
     }
   }
 
-  private suspend fun updateWidget(
-    glanceId: GlanceId,
-    imageUUID: String,
-    subtitle: String?,
-    deeplink: String?,
-    widgetState: WidgetState = WidgetState.SUCCESS
-  ) {
-    updateAppWidgetState(context, glanceId) { prefs ->
-      prefs[kNow] = System.currentTimeMillis()
-      prefs[kImageUUID] = imageUUID
-      prefs[kWidgetState] = widgetState.toString()
-      prefs[kSubtitleText] = subtitle ?: ""
-      prefs[kDeeplinkURL] = deeplink ?: ""
-    }
-
-    PhotoWidget().update(context,glanceId)
-  }
-
   private suspend fun fetchRandom(
     serverConfig: ServerConfig,
-    widgetConfig: Preferences
+    widgetConfig: Preferences,
+    count: Int,
   ): WidgetEntry {
     val api = ImmichAPI(serverConfig)
 
-    val filters = SearchFilters()
+    val filters = SearchFilters(size = count)
     val albumId = widgetConfig[kSelectedAlbum]
     val showSubtitle = widgetConfig[kShowAlbumName]
     val albumName = widgetConfig[kSelectedAlbumName]
     var subtitle: String? = if (showSubtitle == true) albumName else ""
-
 
     if (albumId == "FAVORITES") {
       filters.isFavorite = true
@@ -184,7 +155,7 @@ class ImageDownloadWorker(
     }
 
     val personIds = widgetConfig[kSelectedPeople].orEmpty()
-    var randomSearch = if (personIds.isEmpty()) {
+    var assets = if (personIds.isEmpty()) {
       api.fetchSearchResults(filters)
     } else {
       searchWithPeople(
@@ -193,22 +164,16 @@ class ImageDownloadWorker(
         personIds,
         PeopleMatch.entries.firstOrNull { it.name == widgetConfig[kPeopleMatch] } ?: PeopleMatch.ANY,
         widgetConfig[kPeopleExclusive] == true,
+        count,
       )
     }
 
-    if (randomSearch.isEmpty() && (albumId != null || personIds.isNotEmpty())) {
-      randomSearch = api.fetchSearchResults(SearchFilters())
+    if (assets.isEmpty() && (albumId != null || personIds.isNotEmpty())) {
+      assets = api.fetchSearchResults(SearchFilters(size = count))
       subtitle = ""
     }
 
-    val random = randomSearch.first()
-    val image = api.fetchImage(random)
-
-    return WidgetEntry(
-      image,
-      subtitle,
-      assetDeeplink(random)
-    )
+    return WidgetEntry(downloadAll(api, assets.take(count)), subtitle)
   }
 
   private suspend fun searchWithPeople(
@@ -217,63 +182,65 @@ class ImageDownloadWorker(
     personIds: Set<String>,
     match: PeopleMatch,
     exclusive: Boolean,
+    count: Int,
   ): List<Asset> {
-    val candidateSize = if (exclusive) PEOPLE_CANDIDATE_SIZE else 1
+    val candidateSize = if (exclusive) PEOPLE_CANDIDATE_SIZE else count
     val queries = when (match) {
       PeopleMatch.ALL -> listOf(personIds.toList())
       PeopleMatch.ANY -> personIds.shuffled().map { listOf(it) }
     }
 
+    val found = linkedMapOf<String, Asset>()
     for (query in queries) {
       val candidates = api.fetchSearchResults(
         baseFilters.copy(size = candidateSize, personIds = query, withPeople = exclusive.takeIf { it })
       )
-      val matching = if (exclusive) {
-        candidates.filter { asset -> asset.people.orEmpty().all { it.id in personIds } }
-      } else {
-        candidates
-      }
-      if (matching.isNotEmpty()) {
-        return listOf(matching.random())
+      candidates
+        .filter { asset -> !exclusive || asset.people.orEmpty().all { it.id in personIds } }
+        .shuffled()
+        .forEach { found.putIfAbsent(it.id, it) }
+      if (found.size >= count) {
+        break
       }
     }
 
-    return emptyList()
+    return found.values.shuffled().take(count)
   }
 
   private suspend fun fetchMemory(
-    serverConfig: ServerConfig
+    serverConfig: ServerConfig,
+    count: Int,
   ): WidgetEntry {
     val api = ImmichAPI(serverConfig)
 
     val today = LocalDate.now()
     val memories = api.fetchMemory(today)
-    val asset: Asset
     var subtitle: String? = null
+    var assets: List<Asset> = emptyList()
 
     if (memories.isNotEmpty()) {
-      // pick a random asset from a random memory
       val memory = memories.random()
-      asset = memory.assets.random()
+      assets = memory.assets.shuffled()
+      if (assets.size < count) {
+        assets = assets + memories.flatMap { it.assets }.filter { it !in assets }.shuffled()
+      }
 
       val yearDiff = today.year - memory.data.year
       subtitle = "$yearDiff ${if (yearDiff == 1) "year" else "years"} ago"
-    } else {
-      val filters = SearchFilters(size=1)
-      asset = api.fetchSearchResults(filters).first()
     }
 
-    val image = api.fetchImage(asset)
-    return WidgetEntry(
-      image,
-      subtitle,
-      assetDeeplink(asset)
-    )
+    if (assets.isEmpty()) {
+      assets = api.fetchSearchResults(SearchFilters(size = count))
+    }
+
+    return WidgetEntry(downloadAll(api, assets.take(count)), subtitle)
   }
 
-  private suspend fun deleteImage(uuid: String) = withContext(Dispatchers.IO) {
-    val file = File(context.cacheDir, imageFilename(uuid))
-    file.delete()
+  private suspend fun downloadAll(api: ImmichAPI, assets: List<Asset>): List<Pair<Bitmap, String>> {
+    if (assets.isEmpty()) {
+      throw Exception("No assets found")
+    }
+    return assets.map { api.fetchImage(it) to assetDeeplink(it) }
   }
 
   private suspend fun saveImage(bitmap: Bitmap, uuid: String) = withContext(Dispatchers.IO) {

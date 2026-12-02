@@ -14,7 +14,9 @@ the commits below on top.
 | View in timeline button | Every open photo that did not come from the main timeline (memories, widgets, search, albums, similar photos...) gets a "View in timeline" icon in the top bar. |
 | Zoom inside memories | Pinch, or double-tap the middle of the photo, to zoom memory photos in place; double-tap again to zoom out. While zoomed, one finger pans the photo and the full-quality original replaces the preview once it has downloaded. Tap the left or right third to go back or forward. |
 | Side navigation on wide screens | When the screen is at least 600dp wide (an unfolded Galaxy Z Fold, tablets), the menu moves from the bottom to a rail on the left. |
-| Face filter for the random widget | In the widget settings, pick people and choose **Any of them (OR)** or **All of them (AND)**. Turn on **Only these people** to skip photos that also show anyone else. Faces that were never assigned to a person don't count. |
+| Widget shapes and collage | Long-press a widget, open its settings, and under **Appearance** choose a layout: one photo shaped as a rounded rectangle, circle, oval, star or heart, or a 4-photo collage. Tapping a collage tile opens only that photo. Works for both the random and the memories widget. |
+| Widget refresh and back buttons | Optional buttons in the widget's bottom corners: refresh (right) loads a new photo now, back (left) returns to the previous photo. The widget keeps its last 5 photos. |
+| Face filter for the random widget | In the widget settings, pick people (shown with their face photos) and choose **Any of them (OR)** or **All of them (AND)**. Turn on **Only these people** to skip photos that also show anyone else. Faces that were never assigned to a person don't count. |
 
 ## Install
 
