@@ -7,7 +7,10 @@ import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -66,6 +69,10 @@ fun RandomConfiguration(context: Context, appWidgetId: Int, glanceId: GlanceId, 
   var showAlbumName by remember { mutableStateOf(false) }
   var availableAlbums by remember { mutableStateOf<List<DropdownItem>>(listOf()) }
   var state by remember { mutableStateOf(WidgetConfigState.LOADING) }
+  var availablePeople by remember { mutableStateOf<List<Person>>(listOf()) }
+  var selectedPeople by remember { mutableStateOf<Set<String>>(setOf()) }
+  var peopleMatch by remember { mutableStateOf(PeopleMatch.ANY) }
+  var peopleExclusive by remember { mutableStateOf(false) }
 
   val scope = rememberCoroutineScope()
 
@@ -106,6 +113,16 @@ fun RandomConfiguration(context: Context, appWidgetId: Int, glanceId: GlanceId, 
 
     // load showAlbumName
     showAlbumName = currentState[kShowAlbumName] == true
+
+    selectedPeople = currentState[kSelectedPeople].orEmpty()
+    peopleMatch = PeopleMatch.entries.firstOrNull { it.name == currentState[kPeopleMatch] } ?: PeopleMatch.ANY
+    peopleExclusive = currentState[kPeopleExclusive] == true
+    availablePeople = try {
+      api.fetchPeople()
+    } catch (e: Exception) {
+      Log.e("WidgetWorker", "Error fetching people: ${e.message}")
+      listOf()
+    }
   }
 
   suspend fun saveConfiguration() {
@@ -113,6 +130,9 @@ fun RandomConfiguration(context: Context, appWidgetId: Int, glanceId: GlanceId, 
       prefs[kSelectedAlbum] = selectedAlbum?.id ?: ""
       prefs[kSelectedAlbumName] = selectedAlbum?.label ?: ""
       prefs[kShowAlbumName] = showAlbumName
+      prefs[kSelectedPeople] = selectedPeople
+      prefs[kPeopleMatch] = peopleMatch.name
+      prefs[kPeopleExclusive] = peopleExclusive
     }
 
     ImageDownloadWorker.singleShot(context, appWidgetId, WidgetType.RANDOM)
@@ -146,7 +166,12 @@ fun RandomConfiguration(context: Context, appWidgetId: Int, glanceId: GlanceId, 
           WidgetConfigState.LOADING -> CircularProgressIndicator(modifier = Modifier.size(48.dp))
           WidgetConfigState.LOG_IN -> Text("You must log in inside the Immich App to configure this widget.")
           else -> {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+              modifier = Modifier
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+              verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
               Text("View a random image from your library or a specific album.", style = MaterialTheme.typography.bodyMedium)
 
               // no connection warning
@@ -200,6 +225,18 @@ fun RandomConfiguration(context: Context, appWidgetId: Int, glanceId: GlanceId, 
                   )
                 }
               }
+
+              if (availablePeople.isNotEmpty()) {
+                PeopleFilter(
+                  people = availablePeople,
+                  selected = selectedPeople,
+                  onSelectedChange = { selectedPeople = it },
+                  match = peopleMatch,
+                  onMatchChange = { peopleMatch = it },
+                  exclusive = peopleExclusive,
+                  onExclusiveChange = { peopleExclusive = it },
+                )
+              }
             }
           }
         }
@@ -208,3 +245,78 @@ fun RandomConfiguration(context: Context, appWidgetId: Int, glanceId: GlanceId, 
   }
 }
 
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PeopleFilter(
+  people: List<Person>,
+  selected: Set<String>,
+  onSelectedChange: (Set<String>) -> Unit,
+  match: PeopleMatch,
+  onMatchChange: (PeopleMatch) -> Unit,
+  exclusive: Boolean,
+  onExclusiveChange: (Boolean) -> Unit,
+) {
+  var query by remember { mutableStateOf("") }
+  val visiblePeople = people.filter { it.id in selected || it.name.contains(query.trim(), ignoreCase = true) }
+
+  Column(
+    modifier = Modifier
+      .clip(RoundedCornerShape(12.dp))
+      .background(MaterialTheme.colorScheme.surfaceContainer)
+      .padding(16.dp),
+    verticalArrangement = Arrangement.spacedBy(8.dp)
+  ) {
+    Text("People")
+    Text(
+      if (selected.isEmpty()) "Pick people to only show photos of them." else "${selected.size} selected",
+      style = MaterialTheme.typography.bodySmall
+    )
+
+    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+      PeopleMatch.entries.forEachIndexed { index, option ->
+        SegmentedButton(
+          selected = match == option,
+          onClick = { onMatchChange(option) },
+          shape = SegmentedButtonDefaults.itemShape(index, PeopleMatch.entries.size),
+        ) {
+          Text(if (option == PeopleMatch.ANY) "Any of them (OR)" else "All of them (AND)")
+        }
+      }
+    }
+
+    Row(
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.SpaceBetween,
+      modifier = Modifier.fillMaxWidth()
+    ) {
+      Column(modifier = Modifier.weight(1f)) {
+        Text("Only these people")
+        Text("Skip photos that also have anyone else", style = MaterialTheme.typography.bodySmall)
+      }
+      Switch(checked = exclusive, onCheckedChange = onExclusiveChange)
+    }
+
+    OutlinedTextField(
+      value = query,
+      onValueChange = { query = it },
+      label = { Text("Search people") },
+      singleLine = true,
+      modifier = Modifier.fillMaxWidth()
+    )
+
+    visiblePeople.forEach { person ->
+      val isSelected = person.id in selected
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+          .fillMaxWidth()
+          .clickable { onSelectedChange(if (isSelected) selected - person.id else selected + person.id) }
+      ) {
+        Checkbox(checked = isSelected, onCheckedChange = null)
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(person.name)
+      }
+    }
+  }
+}

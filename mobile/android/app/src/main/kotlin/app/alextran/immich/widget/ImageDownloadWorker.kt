@@ -25,6 +25,7 @@ class ImageDownloadWorker(
 ) : CoroutineWorker(context, workerParameters) {
 
   companion object {
+    private const val PEOPLE_CANDIDATE_SIZE = 200
 
     private val uniqueWorkName = ImageDownloadWorker::class.java.simpleName
 
@@ -178,14 +179,24 @@ class ImageDownloadWorker(
 
     if (albumId == "FAVORITES") {
       filters.isFavorite = true
-    } else if (albumId != null) {
+    } else if (albumId != null && albumId != "NONE") {
       filters.albumIds = listOf(albumId)
     }
 
-    var randomSearch = api.fetchSearchResults(filters)
+    val personIds = widgetConfig[kSelectedPeople].orEmpty()
+    var randomSearch = if (personIds.isEmpty()) {
+      api.fetchSearchResults(filters)
+    } else {
+      searchWithPeople(
+        api,
+        filters,
+        personIds,
+        PeopleMatch.entries.firstOrNull { it.name == widgetConfig[kPeopleMatch] } ?: PeopleMatch.ANY,
+        widgetConfig[kPeopleExclusive] == true,
+      )
+    }
 
-    // handle an empty album, fallback to random
-    if (randomSearch.isEmpty() && albumId != null) {
+    if (randomSearch.isEmpty() && (albumId != null || personIds.isNotEmpty())) {
       randomSearch = api.fetchSearchResults(SearchFilters())
       subtitle = ""
     }
@@ -198,6 +209,36 @@ class ImageDownloadWorker(
       subtitle,
       assetDeeplink(random)
     )
+  }
+
+  private suspend fun searchWithPeople(
+    api: ImmichAPI,
+    baseFilters: SearchFilters,
+    personIds: Set<String>,
+    match: PeopleMatch,
+    exclusive: Boolean,
+  ): List<Asset> {
+    val candidateSize = if (exclusive) PEOPLE_CANDIDATE_SIZE else 1
+    val queries = when (match) {
+      PeopleMatch.ALL -> listOf(personIds.toList())
+      PeopleMatch.ANY -> personIds.shuffled().map { listOf(it) }
+    }
+
+    for (query in queries) {
+      val candidates = api.fetchSearchResults(
+        baseFilters.copy(size = candidateSize, personIds = query, withPeople = exclusive.takeIf { it })
+      )
+      val matching = if (exclusive) {
+        candidates.filter { asset -> asset.people.orEmpty().all { it.id in personIds } }
+      } else {
+        candidates
+      }
+      if (matching.isNotEmpty()) {
+        return listOf(matching.random())
+      }
+    }
+
+    return emptyList()
   }
 
   private suspend fun fetchMemory(

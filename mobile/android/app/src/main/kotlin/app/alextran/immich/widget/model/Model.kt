@@ -12,13 +12,29 @@ enum class AssetType {
 data class Asset(
   val id: String,
   val type: AssetType,
+  val people: List<Person>? = null,
 )
+
+data class Person(
+  val id: String,
+  val name: String,
+)
+
+data class PeopleResponse(
+  val people: List<Person>,
+)
+
+enum class PeopleMatch {
+  ANY, ALL;
+}
 
 data class SearchFilters(
   var type: AssetType = AssetType.IMAGE,
   val size: Int = 1,
   var albumIds: List<String> = listOf(),
-  var isFavorite: Boolean? = null
+  var isFavorite: Boolean? = null,
+  var personIds: List<String> = listOf(),
+  var withPeople: Boolean? = null,
 )
 
 data class MemoryResult(
@@ -70,6 +86,9 @@ val kSelectedAlbum = stringPreferencesKey("albumID")
 val kSelectedAlbumName = stringPreferencesKey("albumName")
 val kShowAlbumName = booleanPreferencesKey("showAlbumName")
 val kDeeplinkURL = stringPreferencesKey("deeplink")
+val kSelectedPeople = stringSetPreferencesKey("personIds")
+val kPeopleMatch = stringPreferencesKey("peopleMatch")
+val kPeopleExclusive = booleanPreferencesKey("peopleExclusive")
 
 const val kWorkerWidgetType = "widgetType"
 const val kWorkerWidgetID = "widgetId"

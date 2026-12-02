@@ -108,6 +108,19 @@ class ImmichAPI(cfg: ServerConfig) {
       ?: throw Exception("Invalid image data")
   }
 
+  suspend fun fetchPeople(): List<Person> = withContext(Dispatchers.IO) {
+    val url = buildRequestURL("/people", listOf("size" to "1000", "withHidden" to "false"))
+    val connection = (url.openConnection() as HttpURLConnection).apply {
+      requestMethod = "GET"
+      applyCustomHeaders()
+    }
+
+    val response = connection.inputStream.bufferedReader().readText()
+    gson.fromJson(response, PeopleResponse::class.java).people
+      .filter { it.name.isNotBlank() }
+      .sortedBy { it.name.lowercase() }
+  }
+
   suspend fun fetchAlbums(): List<Album> = withContext(Dispatchers.IO) {
     val url = buildRequestURL("/albums")
     val connection = (url.openConnection() as HttpURLConnection).apply {
