@@ -1,0 +1,136 @@
+name: Custom Android build
+
+on:
+  push:
+    branches: [immich-custom]
+    paths-ignore: ['CUSTOM.md']
+  schedule:
+    - cron: '17 9 * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Build even if a release for this version already exists
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: custom-android
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: immich-custom
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Find newest Immich release
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE: ${{ inputs.force }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          git remote add upstream https://github.com/immich-app/immich.git
+          latest=$(git ls-remote --tags --refs upstream 'v*' | sed 's#.*refs/tags/##' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
+          base=$(git describe --tags --abbrev=0 --match 'v[0-9]*' --exclude '*-custom-*' HEAD)
+          patches=$(git rev-parse --short HEAD)
+          tag="${latest}-custom-${patches}"
+          echo "latest=$latest" >> "$GITHUB_OUTPUT"
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if [[ "$EVENT" != "push" && "$FORCE" != "true" ]] && gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "Release $tag already exists, nothing to do."
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Apply custom changes on top of the newest release
+        if: steps.version.outputs.skip == 'false'
+        env:
+          LATEST: ${{ steps.version.outputs.latest }}
+          BASE: ${{ steps.version.outputs.base }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          if [[ "$LATEST" != "$BASE" ]]; then
+            git fetch --no-tags upstream "refs/tags/$LATEST:refs/tags/$LATEST"
+            if ! git rebase --onto "$LATEST" "$BASE" HEAD; then
+              git rebase --abort
+              echo "::error::Custom changes conflict with Immich $LATEST. Ask Claude to update the immich-custom branch to $LATEST."
+              exit 1
+            fi
+          fi
+          git log --oneline "$LATEST..HEAD"
+
+      - name: Setup Mise
+        if: steps.version.outputs.skip == 'false'
+        uses: immich-app/devtools/actions/use-mise@caac7f7e4298458a14238959504f411fc6cc7f06 # use-mise-action-v3.2.3
+        with:
+          github_token: ${{ github.token }}
+          working_directory: ./mobile
+
+      - name: Setup Android SDK
+        if: steps.version.outputs.skip == 'false'
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: ''
+
+      - name: Install dependencies
+        if: steps.version.outputs.skip == 'false'
+        run: mise //mobile:install:ci
+
+      - name: Perform codegen
+        if: steps.version.outputs.skip == 'false'
+        run: mise //mobile:codegen
+
+      - name: Create the keystore
+        if: steps.version.outputs.skip == 'false'
+        env:
+          KEY_JKS: ${{ secrets.KEY_JKS }}
+        working-directory: ./mobile
+        run: |
+          if [[ -z "$KEY_JKS" ]]; then
+            echo "::error::Missing KEY_JKS secret; builds must be signed with the same key every time."
+            exit 1
+          fi
+          printf "%s" "$KEY_JKS" | base64 -d > android/key.jks
+
+      - name: Build APK
+        if: steps.version.outputs.skip == 'false'
+        working-directory: ./mobile
+        env:
+          ALIAS: ${{ secrets.ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          version=$(sed -n 's/^version: //p' pubspec.yaml)
+          name="${version%%+*}"
+          code="${version##*+}"
+          flutter build apk --release \
+            --build-name "${name}-custom.${RUN_NUMBER}" \
+            --build-number "$(( code * 100 + RUN_NUMBER % 100 ))"
+          cp build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/immich-custom.apk"
+
+      - name: Publish release
+        if: steps.version.outputs.skip == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          LATEST: ${{ steps.version.outputs.latest }}
+        run: |
+          gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes 2>/dev/null || true
+          gh release create "$TAG" "$RUNNER_TEMP/immich-custom.apk" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target immich-custom \
+            --title "Immich $LATEST + custom changes" \
+            --notes "Built from Immich $LATEST with the changes listed in CUSTOM.md. Install immich-custom.apk on your phone."

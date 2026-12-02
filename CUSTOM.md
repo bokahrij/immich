@@ -1,0 +1,51 @@
+# Immich with extra Android features
+
+This is a fork of [Immich](https://github.com/immich-app/immich). Only the Android app changes. It works
+with an unmodified Immich server, so keep running the official Docker images.
+
+The `immich-custom` branch is an official Immich release (see the newest `v*` tag in its history) with
+the commits below on top.
+
+## Changes
+
+| Change | What it does |
+| --- | --- |
+| Widget opens the right photo | Tapping a home-screen widget always opens the photo it shows, even after the app sat in the background for a long time. The tap now launches the app directly instead of from a background broadcast, which Android blocks once the app has been idle. |
+| View in timeline button | Every open photo that did not come from the main timeline (memories, widgets, search, albums, similar photos...) gets a "View in timeline" icon in the top bar. |
+| Zoom inside memories | Pinch to zoom memory photos in place. While zoomed, one finger pans the photo; pinch back out to keep swiping through memories. |
+| Side navigation on wide screens | When the screen is at least 600dp wide (an unfolded Galaxy Z Fold, tablets), the menu moves from the bottom to a rail on the left. |
+| Face filter for the random widget | In the widget settings, pick people and choose **Any of them (OR)** or **All of them (AND)**. Turn on **Only these people** to skip photos that also show anyone else. Faces that were never assigned to a person don't count. |
+
+## Install
+
+1. Open the newest release on this repository's **Releases** page and download `immich-custom.apk`.
+2. Uninstall the Play Store or F-Droid Immich app first: Android won't update an app signed by someone
+   else. Your photos stay on your server; you only log in again.
+3. Install the APK.
+
+To get updates automatically, add this repository to [Obtainium](https://github.com/ImranR98/Obtainium).
+
+## How updates work
+
+The **Custom Android build** GitHub Action runs every day and whenever `immich-custom` changes:
+
+1. It finds the newest official Immich release.
+2. It replays the commits on `immich-custom` on top of that release.
+3. It builds and signs the APK and publishes it as a new release.
+
+If an official change clashes with one of these commits, the run fails and GitHub emails you. No broken
+build is published. Fix it by rebasing `immich-custom` onto the new release tag.
+
+Update your server as usual (`docker compose pull`, `down`, `up`), then install the newest APK, so the
+app and server versions match.
+
+## Use these changes in your own fork
+
+1. Fork Immich, then fetch this branch:
+   `git fetch https://github.com/bokahrij/immich immich-custom && git checkout -b immich-custom FETCH_HEAD`
+2. Push it, and make `immich-custom` your fork's default branch so the scheduled build runs.
+3. In **Settings → Secrets and variables → Actions**, add `KEY_JKS` (base64 of an Android keystore),
+   `ALIAS`, `ANDROID_KEY_PASSWORD` and `ANDROID_STORE_PASSWORD`. Keep a copy of the keystore: losing
+   it means uninstalling and reinstalling the app.
+4. Enable GitHub Actions on the fork. You can disable the upstream Immich workflows; only
+   `custom-android.yml` is needed.
