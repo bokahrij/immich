@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -31,6 +32,7 @@ import app.alextran.immich.widget.ImageDownloadWorker
 import app.alextran.immich.widget.ImmichAPI
 import app.alextran.immich.widget.model.*
 import kotlinx.coroutines.launch
+import java.io.File
 import java.io.FileNotFoundException
 
 class RandomConfigure : ComponentActivity() {
@@ -47,12 +49,19 @@ class RandomConfigure : ComponentActivity() {
       return
     }
 
+    val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
+    Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+      runCatching { File(filesDir, CRASH_FILE).writeText(Log.getStackTraceString(error)) }
+      previousHandler?.uncaughtException(thread, error)
+    }
+    val lastCrash = runCatching { File(filesDir, CRASH_FILE).takeIf { it.exists() }?.readText() }.getOrNull()
+
     val glanceId = GlanceAppWidgetManager(applicationContext)
       .getGlanceIdBy(appWidgetId)
 
     setContent {
       LightDarkTheme {
-        RandomConfiguration(applicationContext, appWidgetId, glanceId, onDone = {
+        RandomConfiguration(applicationContext, appWidgetId, glanceId, lastCrash, onDone = {
           finish()
           Log.w("WIDGET_ACTIVITY", "SAVING")
         })
@@ -63,7 +72,13 @@ class RandomConfigure : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun RandomConfiguration(context: Context, appWidgetId: Int, glanceId: GlanceId, onDone: () -> Unit) {
+fun RandomConfiguration(
+  context: Context,
+  appWidgetId: Int,
+  glanceId: GlanceId,
+  lastCrash: String?,
+  onDone: () -> Unit
+) {
 
   var selectedAlbum by remember { mutableStateOf<DropdownItem?>(null) }
   var showAlbumName by remember { mutableStateOf(false) }
@@ -135,6 +150,7 @@ fun RandomConfiguration(context: Context, appWidgetId: Int, glanceId: GlanceId, 
       prefs[kPeopleExclusive] = peopleExclusive
     }
 
+    File(context.filesDir, CRASH_FILE).delete()
     ImageDownloadWorker.singleShot(context, appWidgetId, WidgetType.RANDOM)
   }
 
@@ -173,6 +189,19 @@ fun RandomConfiguration(context: Context, appWidgetId: Int, glanceId: GlanceId, 
               verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
               Text("View a random image from your library or a specific album.", style = MaterialTheme.typography.bodyMedium)
+
+              if (lastCrash != null) {
+                SelectionContainer {
+                  Text(
+                    "This screen crashed last time. Please send a screenshot of this:\n" + lastCrash.lines().take(25).joinToString("\n"),
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier
+                      .clip(RoundedCornerShape(12.dp))
+                      .background(MaterialTheme.colorScheme.errorContainer)
+                      .padding(12.dp)
+                  )
+                }
+              }
 
               // no connection warning
               if (state == WidgetConfigState.NO_CONNECTION) {
@@ -246,7 +275,9 @@ fun RandomConfiguration(context: Context, appWidgetId: Int, glanceId: GlanceId, 
 }
 
 
-@OptIn(ExperimentalMaterial3Api::class)
+private const val MAX_VISIBLE_PEOPLE = 60
+private const val CRASH_FILE = "widget_configure_crash.txt"
+
 @Composable
 private fun PeopleFilter(
   people: List<Person>,
@@ -258,7 +289,9 @@ private fun PeopleFilter(
   onExclusiveChange: (Boolean) -> Unit,
 ) {
   var query by remember { mutableStateOf("") }
-  val visiblePeople = people.filter { it.id in selected || it.name.contains(query.trim(), ignoreCase = true) }
+  val visiblePeople = people
+    .filter { it.id in selected || it.name.contains(query.trim(), ignoreCase = true) }
+    .take(MAX_VISIBLE_PEOPLE)
 
   Column(
     modifier = Modifier
@@ -273,15 +306,16 @@ private fun PeopleFilter(
       style = MaterialTheme.typography.bodySmall
     )
 
-    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-      PeopleMatch.entries.forEachIndexed { index, option ->
-        SegmentedButton(
-          selected = match == option,
-          onClick = { onMatchChange(option) },
-          shape = SegmentedButtonDefaults.itemShape(index, PeopleMatch.entries.size),
-        ) {
-          Text(if (option == PeopleMatch.ANY) "Any of them (OR)" else "All of them (AND)")
-        }
+    PeopleMatch.entries.forEach { option ->
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+          .fillMaxWidth()
+          .clickable { onMatchChange(option) }
+      ) {
+        RadioButton(selected = match == option, onClick = null)
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(if (option == PeopleMatch.ANY) "Any of them (OR)" else "All of them (AND)")
       }
     }
 
