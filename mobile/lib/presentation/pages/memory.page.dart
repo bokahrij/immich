@@ -168,6 +168,9 @@ class MemoryPage extends HookConsumerWidget {
       updateProgressText();
 
       final activeMemory = currentMemory.value;
+      if (otherIndex < activeMemory.assets.length) {
+        ref.read(assetViewerProvider.notifier).setAsset(activeMemory.assets[otherIndex]);
+      }
 
       // Wait for page change animation to finish
       await Future.delayed(const Duration(milliseconds: 400));

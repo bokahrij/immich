@@ -6,8 +6,13 @@ import 'package:immich_mobile/domain/models/memory.model.dart';
 import 'package:immich_mobile/domain/utils/event_stream.dart';
 import 'package:immich_mobile/extensions/datetime_extensions.dart';
 import 'package:immich_mobile/generated/translations.g.dart';
+import 'package:immich_mobile/presentation/actions/action.widget.dart';
+import 'package:immich_mobile/presentation/actions/share.action.dart';
+import 'package:immich_mobile/presentation/actions/similar_photos.action.dart';
+import 'package:immich_mobile/presentation/widgets/asset_viewer/asset_details.widget.dart';
 import 'package:immich_mobile/presentation/widgets/memory/memory_title.widget.dart';
 import 'package:immich_mobile/routing/router.dart';
+import 'package:immich_ui/immich_ui.dart';
 import 'package:intl/intl.dart';
 
 class MemoryBottomInfo extends StatelessWidget {
@@ -15,41 +20,74 @@ class MemoryBottomInfo extends StatelessWidget {
   final RemoteAsset asset;
   const MemoryBottomInfo({super.key, required this.memory, required this.asset});
 
+  Future<void> _showDetails(BuildContext context) {
+    return showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.6,
+        minChildSize: 0.3,
+        maxChildSize: 0.95,
+        builder: (_, scrollController) => SingleChildScrollView(
+          controller: scrollController,
+          child: AssetDetails(asset: asset, minHeight: 0),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final df = DateFormat.yMMMMd(resolvedDateTimeLocale());
     final fileCreatedDate = asset.createdAt;
     return Padding(
-      padding: const EdgeInsets.all(16.0),
-      child: Row(
-        spacing: 16.0,
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          Text(
+            getMemoryTitle(context.t, memory, asset: asset),
+            style: TextStyle(color: Colors.grey[400], fontSize: 13.0, fontWeight: FontWeight.w500),
+          ),
+          Text(
+            df.format(fileCreatedDate.toLocal()),
+            style: const TextStyle(color: Colors.white, fontSize: 15.0, fontWeight: FontWeight.w500),
+          ),
+          const SizedBox(height: 8),
+          ImmichColorOverride(
+            color: Colors.white,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: [
-                Text(
-                  getMemoryTitle(context.t, memory, asset: asset),
-                  style: TextStyle(color: Colors.grey[400], fontSize: 13.0, fontWeight: FontWeight.w500),
+                const Expanded(
+                  child: ActionColumnButton(action: ShareAction(source: .viewer)),
                 ),
-                Text(
-                  df.format(fileCreatedDate.toLocal()),
-                  style: const TextStyle(color: Colors.white, fontSize: 15.0, fontWeight: FontWeight.w500),
+                Expanded(
+                  child: ActionColumnButton(action: SimilarPhotosAction(assetId: asset.id)),
+                ),
+                Expanded(
+                  child: ImmichColumnButton(
+                    icon: Icons.info_outline,
+                    label: context.t.details,
+                    onPressed: () => _showDetails(context),
+                  ),
+                ),
+                Expanded(
+                  child: ImmichColumnButton(
+                    icon: Icons.image_search,
+                    label: context.t.view_in_timeline,
+                    onPressed: () async {
+                      await context.router.navigate(const TabShellRoute(children: [MainTimelineRoute()]));
+                      EventStream.shared.emit(ScrollToDateEvent(fileCreatedDate.toLocal()));
+                    },
+                  ),
                 ),
               ],
             ),
-          ),
-          TextButton.icon(
-            onPressed: () async {
-              await context.router.navigate(const TabShellRoute(children: [MainTimelineRoute()]));
-              EventStream.shared.emit(ScrollToDateEvent(fileCreatedDate.toLocal()));
-            },
-            style: TextButton.styleFrom(
-              foregroundColor: Colors.white,
-              backgroundColor: Colors.white.withValues(alpha: 0.2),
-            ),
-            icon: const Icon(Icons.image_search),
-            label: Text(context.t.view_in_timeline),
           ),
         ],
       ),
