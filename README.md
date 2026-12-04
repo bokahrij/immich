@@ -6,6 +6,7 @@ This fork adds the Android app changes below to the newest official [Immich](htt
 - **View in timeline button:** every photo opened from memories, widgets, search, albums or similar photos has a "View in timeline" icon in the top bar.
 - **Zoom inside memories:** pinch or double-tap the middle of a memory photo to zoom in place; double-tap again to zoom out. While zoomed, the full-quality original loads in.
 - **Memory actions:** share, view similar photos, view details (location, camera, ISO...) or jump to the timeline straight from a memory.
+- **Readable camera names:** optional setting under Preferences that shows `Sony A6700` or `Sony A6700 (SONY ILCE-6700)` instead of `SONY ILCE-6700`, and real names for phones like `XQ-DQ72` (Sony Xperia 1 V).
 - **Side navigation on wide screens:** on an unfolded Galaxy Z Fold or a tablet, the menu sits on the left instead of the bottom.
 - **Widget shapes and collage:** both widgets can be a rounded rectangle, circle, oval, star or heart, or a collage of 2 to 9 photos (same size or mixed sizes) where tapping a photo opens just that one. You can choose how often the photo changes, from every minute to once a day, or at random intervals.
 - **Widget refresh and back buttons:** optional buttons in the bottom corners to load a new photo or go back to the previous one.

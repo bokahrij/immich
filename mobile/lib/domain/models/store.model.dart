@@ -18,6 +18,7 @@ enum StoreKey<T> {
   manageLocalMediaAndroid<bool>._(137),
   // Read-only Mode settings
   readonlyModeEnabled<bool>._(138),
+  cameraNameMode<int>._(1500),
 
   syncMigrationStatus<String>._(1013),
 

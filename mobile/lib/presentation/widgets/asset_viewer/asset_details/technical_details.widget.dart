@@ -2,13 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
 import 'package:immich_mobile/domain/models/exif.model.dart';
+import 'package:immich_mobile/entities/store.entity.dart';
 import 'package:immich_mobile/extensions/build_context_extensions.dart';
 import 'package:immich_mobile/extensions/theme_extensions.dart';
 import 'package:immich_mobile/generated/translations.g.dart';
 import 'package:immich_mobile/presentation/widgets/asset_viewer/sheet_tile.widget.dart';
 import 'package:immich_mobile/repositories/asset_media.repository.dart';
+import 'package:immich_mobile/services/app_settings.service.dart';
 import 'package:immich_mobile/utils/bytes_units.dart';
-import 'package:immich_mobile/utils/camera.utils.dart';
+import 'package:immich_mobile/utils/camera_names.utils.dart';
 
 const _kSeparator = '  •  ';
 
@@ -21,7 +23,10 @@ class TechnicalDetails extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final exifInfo = this.exifInfo;
-    final cameraTitle = _getCameraInfoTitle(exifInfo);
+    final modeIndex = Store.get(AppSettingsEnum.cameraNameMode.storeKey, AppSettingsEnum.cameraNameMode.defaultValue);
+    final mode = CameraNameMode.values[modeIndex.clamp(0, CameraNameMode.values.length - 1)];
+    final cameraNames = mode == CameraNameMode.raw ? null : ref.watch(cameraNamesProvider).valueOrNull;
+    final cameraTitle = exifInfo == null ? null : displayCameraName(exifInfo.make, exifInfo.model, mode, cameraNames);
     final lensTitle = exifInfo?.lens != null && exifInfo!.lens!.isNotEmpty ? exifInfo.lens : null;
     final lensSubtitle = _getLensInfoSubtitle(exifInfo);
 
@@ -109,13 +114,6 @@ class TechnicalDetails extends ConsumerWidget {
       (null, final String resolution) => resolution,
       (final String fileSize, final String resolution) => '$fileSize$_kSeparator$resolution',
     };
-  }
-
-  static String? _getCameraInfoTitle(ExifInfo? exifInfo) {
-    if (exifInfo == null) {
-      return null;
-    }
-    return getCameraName(exifInfo.make, exifInfo.model);
   }
 
   static String? _getCameraInfoSubtitle(ExifInfo? exifInfo) {
