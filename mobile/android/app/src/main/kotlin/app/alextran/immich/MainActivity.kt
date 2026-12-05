@@ -54,7 +54,8 @@ class MainActivity : FlutterFragmentActivity() {
   }
 
   override fun onNewIntent(intent: Intent) {
-    if (restoredFromSavedState && intent.data?.scheme == "immich") {
+    val fromWidget = intent.getBooleanExtra("from_widget", false) && intent.data?.scheme == "immich"
+    if ((restoredFromSavedState && intent.data?.scheme == "immich") || fromWidget) {
       restoredFromSavedState = false
       startActivity(Intent(intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
       finish()

@@ -96,6 +96,7 @@ class PhotoWidget : GlanceAppWidget() {
 private fun openAsset(context: Context, deeplink: String): Action = actionStartActivity(
   Intent(Intent.ACTION_VIEW, deeplink.ifBlank { "immich://" }.toUri())
     .setPackage(context.packageName)
+    .putExtra("from_widget", true)
     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
 )
 
